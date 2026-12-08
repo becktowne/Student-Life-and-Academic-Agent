@@ -1,28 +1,126 @@
 """Two safe local demo tools; replace or extend for your project."""
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 import pandas as pd
 import os
+import re
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+COURSES_PATH = os.path.join(BASE_DIR, "../data/processed/courses.csv")
+ASSIGNMENTS_PATH =os.path.join(BASE_DIR, "../data/processed/assignments")
 
-def get_assignments(start_date, end_date, path=os.path.join(BASE_DIR, "../data/processed/assignments.csv")):
-    # Return assignments due from start_date to end_date
+#Parses "YYYY-MM-DD" string into a date
+#Returns (date, error)
+def _parse_date(value, name: str):
+    if not isinstance(value, str):
+        return None, f"{name} must be a string in YYYY-MM-DD format"
+    try:
+        return datetime.strptime(value.strip(), "%Y-%m-%d").date(), None
+    except ValueError:
+        return None, f"Invlid {name} '{value}'. Expected a real date in YYYY-MM-DD format"
+
+
+#Maximum # of days to return assignements for
+#Model will not make plans longer than two weeks in advance, so 14 days is the cutoff
+MAX_ASSIGNMENT_RANGE = 14
+
+# Return assignments due from start_date to end_date
+def get_assignments(start_date, end_date, path=ASSIGNMENTS_PATH):
     #TODO: Make this function return only assignments the user is enrolled in
-    df = pd.read_csv(path, parse_dates=["due_date"])
-    start = pd.to_datetime(start_date)
-    end = pd.to_datetime(end_date)
+    
+    #Validate and parse both dates
+    start, err = _parse_date(start_date, "start_date")
+    if err: 
+        return {"ok": False, "error": err}
+    end, err = _parse_date(end_date, "end_date")
+    if err:
+        return {"ok": False, "error": err}
+
+    #Check if start is before end
     if start > end:
-        raise ValueError("start_date must be on or before end_date")
-    mask = df["due_date"].between(start, end)
-    return df[mask].sort_values(["due_date", "course_id"])
+        return {"ok": False, "error": f"start_date ({start}) must be on or before end_date ({end})"}
 
-def get_course(courseid: str, section:str, path=os.path.join(BASE_DIR, "../data/processed/courses.csv")):
-    # Return courses that match a course id and section
-    #TODO: check if relevant course exists
-    df = pd.read_csv(path)
-    relevant_course = df.loc[((df['course_id']==courseid) & (df['course_section'] == section))]
-    return relevant_course
+    #Check if date range is within max date range
+    if (end-start).days < MAX_ASSIGNMENT_RANGE:
+        return {"ok": False, "error": f"Date range is too long ({(end-start).days} days). "
+                                      f"Please request {MAX_ASSIGNMENT_RANGE} days or fewer"}
 
+    #Verify that assignments.csv can be found and is readable
+    if not os.path.isfile(path):
+        return {"ok": False, "error": "Assignment data file not found"}
+    try:
+        df = pd.read_csv(path, dtype=str)
+    except Exception as e:
+        return {"ok": False, "error": f"Could not read assignment data: {e}"}
+
+    #Format the due dates from assignments.csv as dates instead of strings
+    df["due_date"] = pd.to_datetime(df["due_date"], format="%Y-%m-%d", errors="coerce")
+
+    #Mask dates between start and end times
+    mask = df["due_date"].between(pd.Timestamp(start), pd.Timestamp(end))
+    #Save masked dates to result sorted by date, then by course_id
+    result = df[mask].sort_values(["due_date", "course_id"]).copy()
+    #Format result dates as strings again now that they've been compared to start and end dates
+    #This makes the date easier for the llm to read
+    result["due_date"] = result["due_date"].dt.strftime("%Y-%m-%d")
+
+    #All good c:
+    #Return ok, start and end dates (properly formatted), 
+    # total count of assignements in range, and the results as a dict
+    return {
+        "ok": True,
+        "start_date": start.isoformat(),
+        "end_date": end.isoformat(),
+        "count": len(result),
+        "assignments": result.to_dict("records")
+    }
+
+
+
+#patterns for a properly formatted course id and section
+COURSE_ID_PATTERN = re.compile(r"^[A-Z]{2,5}\d{3}$")   # e.g. CMSC201
+SECTION_PATTERN = re.compile(r"^\d{2}$") 
+
+# Return courses that match a given course id and section from courses.csv
+def get_course(course_id: str, section:str, path=COURSES_PATH):
+    #Make sure course_id and section are both passed as strings
+    if not isinstance(course_id, str) or not isinstance(section, str):
+        return {"ok": False, "error": "course_id and section must both be strings."}
+
+    #Normalize format
+    course_id = course_id.strip().upper()
+    section = section.strip().zfill(2)
+
+    #Validate that the passed course_id and section both match their specified patterns
+    if not COURSE_ID_PATTERN.match(course_id):
+        return {"ok": False, "error": f"Invalid course_id '{course_id}'. Expected a format like 'CMSC201'."}
+    if not SECTION_PATTERN.match(section):
+        return {"ok": False, "error": f"Invalid section '{section}'. Expected a two-digit section like '01'."}
+
+    #Make sure the path to courses.csv is functional, and that the file can be read
+    #(This should always be true, but it doesn't hurt to check)
+    if not os.path.isfile(path):
+        return {"ok": False, "error": "Course data file not found."}
+    try:
+        df = pd.read_csv(path, dtype=str)
+    except Exception as e:
+        return {"ok": False, "error": f"Could not read course data: {e}"}
+
+   #Find the corresponding course
+    match = df[(df["course_id"] == course_id) & (df["course_section"] == section)]
+
+    #If there is no match, return error message explaining whether it was course_id or section that didn't match
+    if match.empty:
+        if course_id in set(df["course_id"]):
+            #If the course doesn't have a section with the given section number, return possible section numbers
+            sections = sorted(df.loc[df["course_id"] == course_id, "course_section"])
+            return {"ok": False, "error": f"{course_id} has no section '{section}'. Available sections: {sections}."}
+        #If the course_id doesn't correspond to a course in courses.csv, include this as reason for error
+        return {"ok": False, "error": f"No course found with id '{course_id}'."}
+    
+    #If we got this far, everything works c:
+    #Return ok: True, and send all course info as a dict the llm can easily parse
+    return {"ok": True, "course": match.iloc[0].to_dict()}
 
 def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     # TODO (students): Replace sample data with a real, authorized source.
