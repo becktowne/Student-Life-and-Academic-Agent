@@ -1,0 +1,31 @@
+course_id,course_section,course_name,meeting_times,professor_name,professor_email,location,school,is_synthetic
+CMSC101,01,Introduction to Computer Science,Mon/Wed/Fri 09:00-09:50,Dr. Elena Marquez,emarquez@example.edu,Donnelly Hall 245,School of Computer Science and Mathematics,true
+CMSC201,02,Data Structures and Algorithms,Tue/Thu 11:00-12:15,Dr. Raj Patel,rpatel@example.edu,Donnelly Hall 310,School of Computer Science and Mathematics,true
+CMSC305,01,Operating Systems,Mon/Wed 14:00-15:15,Dr. Hannah Lindqvist,hlindqvist@example.edu,Donnelly Hall 252,School of Computer Science and Mathematics,true
+CMSC320,01,Database Systems,Tue/Thu 09:30-10:45,Prof. Marcus Doyle,mdoyle@example.edu,Donnelly Hall 118,School of Computer Science and Mathematics,true
+CMSC340,03,Artificial Intelligence,Mon/Wed/Fri 13:00-13:50,Dr. Sofia Alvarez,salvarez@example.edu,Donnelly Hall 312,School of Computer Science and Mathematics,true
+CMSC415,01,Software Engineering,Tue/Thu 14:00-15:15,Prof. Daniel Okafor,dokafor@example.edu,Donnelly Hall 250,School of Computer Science and Mathematics,true
+CMSC450,01,Computer Networks and Security,Wed 18:00-20:30,Dr. Wei Zhang,wzhang@example.edu,Donnelly Hall 120,School of Computer Science and Mathematics,true
+MATH241,01,Calculus I,Mon/Wed/Fri 10:00-10:50,Dr. Priya Raman,praman@example.edu,Donnelly Hall 134,School of Computer Science and Mathematics,true
+MATH255,02,Discrete Mathematics,Tue/Thu 12:30-13:45,Dr. Thomas Eriksen,teriksen@example.edu,Donnelly Hall 140,School of Computer Science and Mathematics,true
+MATH345,01,Linear Algebra,Mon/Wed 11:00-12:15,Prof. Grace Nakamura,gnakamura@example.edu,Donnelly Hall 136,School of Computer Science and Mathematics,true
+BIOL130,01,General Biology I,Mon/Wed/Fri 08:00-08:50,Dr. Laura Whitfield,lwhitfield@example.edu,Science Hall 201,School of Science,true
+CHEM101,04,General Chemistry I,Tue/Thu 09:30-10:45,Dr. Omar Haddad,ohaddad@example.edu,Science Hall 105,School of Science,true
+PHYS201,01,University Physics I,Mon/Wed 15:30-16:45,Dr. Katherine Boyle,kboyle@example.edu,Science Hall 310,School of Science,true
+ENVS210,02,Environmental Science,Tue/Thu 15:30-16:45,Prof. Miguel Santos,msantos@example.edu,Science Hall 150,School of Science,true
+ENG110,05,College Writing,Mon/Wed/Fri 11:00-11:50,Prof. Rebecca Hartley,rhartley@example.edu,Fontaine Hall 304,School of Liberal Arts,true
+HIST205,01,Modern European History,Tue/Thu 11:00-12:15,Dr. Nathan Brooks,nbrooks@example.edu,Fontaine Hall 212,School of Liberal Arts,true
+PHIL101,03,Introduction to Philosophy,Mon/Wed 12:30-13:45,Dr. Amara Okonkwo,aokonkwo@example.edu,Fontaine Hall 118,School of Liberal Arts,true
+SPAN201,01,Intermediate Spanish,Mon/Wed/Fri 14:00-14:50,Prof. Lucia Fernandez,lfernandez@example.edu,Fontaine Hall 321,School of Liberal Arts,true
+PSYC101,02,Introduction to Psychology,Tue/Thu 08:00-09:15,Dr. Julian Cho,jcho@example.edu,Hancock Center 2010,School of Social and Behavioral Sciences,true
+SOC150,01,Introduction to Sociology,Mon/Wed 09:30-10:45,Dr. Danielle Prescott,dprescott@example.edu,Hancock Center 2025,School of Social and Behavioral Sciences,true
+POLI210,01,American Government,Tue/Thu 12:30-13:45,Prof. Samuel Whitaker,swhitaker@example.edu,Hancock Center 3015,School of Social and Behavioral Sciences,true
+ANTH101,01,Introduction to Cultural Anthropology,Tue/Thu 15:30-16:45,Dr. Mariam Kassem,mkassem@example.edu,Hancock Center 2040,School of Social and Behavioral Sciences,true
+ECON101,03,Principles of Microeconomics,Mon/Wed/Fri 12:00-12:50,Dr. Ingrid Svensson,isvensson@example.edu,Dyson Center 1103,School of Management,true
+ACCT201,01,Financial Accounting,Tue/Thu 09:30-10:45,Prof. Anthony Russo,arusso@example.edu,Dyson Center 1207,School of Management,true
+MKTG250,02,Principles of Marketing,Mon/Wed 16:00-17:15,Dr. Fatima Al-Sayed,falsayed@example.edu,Dyson Center 2101,School of Management,true
+MGMT301,01,Organizational Behavior,Tue/Thu 14:00-15:15,Prof. Kevin Mullaney,kmullaney@example.edu,Dyson Center 2210,School of Management,true
+COM101,01,Introduction to Media Studies,Mon/Wed/Fri 10:00-10:50,Dr. Tessa Warrington,twarrington@example.edu,Lowell Thomas Communications Center 108,School of Communication and the Arts,true
+COM220,02,Digital Video Production,Tue/Thu 13:00-15:30,Prof. Andre Beaumont,abeaumont@example.edu,Lowell Thomas Communications Center 215,School of Communication and the Arts,true
+ART110,01,Foundations of Graphic Design,Mon/Wed 13:00-15:30,Prof. Yuki Tanaka,ytanaka@example.edu,Steel Plant Studios 12,School of Communication and the Arts,true
+MUSC105,01,Music Appreciation,Fri 13:00-15:30,Dr. Oliver Pemberton,opemberton@example.edu,Student Center Music Room 3,School of Communication and the Arts,true

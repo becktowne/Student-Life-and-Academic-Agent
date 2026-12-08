@@ -1,0 +1,41 @@
+assignment_id,due_date,course_id,assignment_name,estimated_hours,weight_percent,is_synthetic
+A001,2026-12-09,CMSC201,Binary Search Tree Implementation,8,10,true
+A002,2026-12-09,MATH241,Problem Set 11: Integrals,3,4,true
+A003,2026-12-10,ENG110,Final Portfolio Reflection Essay,6,15,true
+A004,2026-12-10,CMSC320,SQL Query Optimization Lab,5,8,true
+A005,2026-12-10,PSYC101,Research Methods Quiz,2,5,true
+A006,2026-12-11,CMSC340,Search Algorithms Programming Project,10,15,true
+A007,2026-12-11,ECON101,Market Structures Problem Set,4,5,true
+A008,2026-12-11,BIOL130,Lab Report: Cell Respiration,5,8,true
+A009,2026-12-14,CMSC305,Process Scheduler Simulation,12,15,true
+A010,2026-12-14,HIST205,Research Paper: Congress of Vienna,12,25,true
+A011,2026-12-14,MATH255,Final Proof Portfolio,6,12,true
+A012,2026-12-14,COM220,Short Documentary Rough Cut,14,20,true
+A013,2026-12-15,CMSC415,Team Project Final Demo,15,25,true
+A014,2026-12-15,CHEM101,Lab Report: Titration,4,6,true
+A015,2026-12-15,ACCT201,Financial Statements Case Study,6,10,true
+A016,2026-12-15,SOC150,Social Inequality Reflection Paper,5,10,true
+A017,2026-12-16,CMSC450,Network Security Lab Writeup,7,12,true
+A018,2026-12-16,PHYS201,Problem Set 13: Waves,4,5,true
+A019,2026-12-16,MKTG250,Marketing Plan Presentation,9,20,true
+A020,2026-12-16,PHIL101,Argumentative Essay,6,15,true
+A021,2026-12-17,CMSC101,Final Programming Assignment,6,12,true
+A022,2026-12-17,MATH345,Matrix Decomposition Problem Set,5,6,true
+A023,2026-12-17,SPAN201,Oral Presentation in Spanish,4,10,true
+A024,2026-12-17,MGMT301,Case Analysis Paper,5,10,true
+A025,2026-12-18,ART110,Brand Identity Final Project,15,30,true
+A026,2026-12-18,POLI210,Policy Memo,6,12,true
+A027,2026-12-18,ENVS210,Local Ecosystem Field Report,7,15,true
+A028,2026-12-18,MUSC105,Concert Review Paper,3,10,true
+A029,2026-12-18,COM101,Media Analysis Essay,5,15,true
+A030,2026-12-18,ANTH101,Ethnographic Observation Paper,6,15,true
+A031,2026-12-09,CMSC101,Python Functions Lab,3,5,true
+A032,2026-12-10,CMSC305,Memory Management Problem Set,5,8,true
+A033,2026-12-11,CMSC415,Sprint 4 Code Review and Retrospective,4,8,true
+A034,2026-12-14,CMSC450,Firewall Configuration Lab,6,10,true
+A035,2026-12-15,CMSC340,Machine Learning Concepts Quiz,3,5,true
+A036,2026-12-15,CMSC201,Graph Algorithms Problem Set,6,8,true
+A037,2026-12-16,CMSC320,Database Design Final Project,14,20,true
+A038,2026-12-17,CMSC305,File Systems Final Exam Study Guide,5,5,true
+A039,2026-12-17,CMSC340,Neural Network Final Project Report,12,20,true
+A040,2026-12-18,CMSC450,Capstone Security Audit Report,15,25,true
