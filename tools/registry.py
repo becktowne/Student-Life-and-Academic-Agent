@@ -196,3 +196,15 @@ def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "get_course":
         return {"source":"courses.csv", "events":get_course}
     raise ValueError(f"Unknown tool: {name}")
+
+def confirm_with_user(name: str, arguments: dict) -> bool:
+    if name == "create_event":
+        print("\nThe agent wants to add this to your calendar:")
+        print(f"  Title:    {arguments.get('summary')}")
+        print(f"  Start:    {arguments.get('start')}")
+        print(f"  End:      {arguments.get('end')}")
+        if arguments.get("location"):
+            print(f"  Location: {arguments.get('location')}")
+    else:
+        print(f"\nThe agent wants to run {name} with {arguments}")
+    return input("Add it? [y/N] ").strip().lower() == "y"

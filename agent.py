@@ -3,7 +3,7 @@ import json
 import os
 from typing import Any
 from llm_client import get_model
-from tools.registry import TOOL_SCHEMAS, execute_tool, MCP_TOOL_NAMES
+from tools.registry import TOOL_SCHEMAS, execute_tool, MCP_TOOL_NAMES, confirm_with_user
 from permissions.policy import check_tool
 from memory.store import retrieve_relevant_profile
 
@@ -39,7 +39,7 @@ def run_agent(prompt: str, profile: dict | None = None, model: Any = None, max_s
                     result = execute_tool(name, arguments)
                 #TODO: Make confirm_with_user real
                 elif decision.status == "needs_confirmation":
-                    approved = 1 #confirm_with_user(name, arguments)
+                    approved = confirm_with_user(name, arguments)
                     record["user_approved"] = approved
                     result = (execute_tool(name, arguments) if approved
                         else {"error": "User declined this action."})
@@ -55,7 +55,6 @@ def run_agent(prompt: str, profile: dict | None = None, model: Any = None, max_s
 
 # TODO (students): Implement real subagent delegation with bounded autonomy.
 # TODO (students): Load a reusable skill for relevant tasks and log skill usage.
-# TODO (students): Integrate at least one real MCP tool into the tool registry.
 # TODO (students): Experiment with a memory strategy and log retrieval decisions.
 # TODO (students): Add authorization / user approval for any side-effectful tools.
 # TODO (students): Add reliability tests and failure handling for your use case.
