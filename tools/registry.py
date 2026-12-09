@@ -4,13 +4,15 @@ from typing import Any
 import pandas as pd
 import os
 import re
-from mcp_integration.mcp_bridge import MCPBRidge
+from mcp_integration.mcp_bridge import MCPBridge
 
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # tools -> project root
+SERVER_PATH = os.path.join(ROOT_DIR, "mcp_integration", "calendar_server.py")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 COURSES_PATH = os.path.join(BASE_DIR, "../data/processed/courses.csv")
 ASSIGNMENTS_PATH =os.path.join(BASE_DIR, "../data/processed/assignments")
 
-calendar = MCPBRidge(os.path.join(BASE_DIR, "calendar_server.py"))
+calendar = MCPBridge(SERVER_PATH)
 calendar.start()
 
 

@@ -5,6 +5,7 @@ import threading
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+import traceback
 
 class MCPBridge:
     def __init__(self, script_path: str):
@@ -16,22 +17,41 @@ class MCPBridge:
         self._session = None
         self._future = None
         self.tools = []
+        self._errlog = open("mcp_server_stderr.log", "w")
 
     async def _main(self):
         self._stop = asyncio.Event()
-        async with stdio_client(self._params) as (read, write):
+        async with stdio_client(self._params, errlog=self._errlog) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 self._session = session
                 self.tools = (await session.list_tools()).tools
                 self._ready.set()
 
+    def _flatten(exc):
+        """Yield the leaf exceptions inside nested ExceptionGroups."""
+        if hasattr(exc, "exceptions"):
+            for sub in exc.exceptions:
+                yield from MCPBridge._flatten(sub)
+        else:
+            yield exc
+
     def start(self, timeout: float = 30):
         self._thread.start()
         self._future = asyncio.run_coroutine_threadsafe(self._main(), self._loop)
-        if not self._ready.wait(timeout):
-            err = self._future.exception() if self._future.done() else "timed out"
-            raise RuntimeError(f"MCP server failed to start: {err}")
+        waited = 0.0
+        while not self._ready.wait(0.25):
+            waited += 0.25
+            if self._future.done():
+                exc = self._future.exception()
+                if exc is None:
+                    raise RuntimeError("MCP server exited before it was ready.")
+                details = "\n".join(
+                    "".join(traceback.format_exception(leaf)) for leaf in MCPBridge._flatten(exc)
+                )
+                raise RuntimeError(f"MCP server failed to start:\n{details}")
+            if waited >= timeout:
+                raise RuntimeError("MCP server failed to start: timed out")
 
     def close(self):
         if self._stop is not None:

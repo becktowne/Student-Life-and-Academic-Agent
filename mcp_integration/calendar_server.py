@@ -8,6 +8,24 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from mcp.server import MCPServer
+import sys
+import faulthandler, traceback, functools
+
+DEBUG_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server_debug.log")
+_dbg = open(DEBUG_LOG, "a", buffering=1)
+faulthandler.enable(file=_dbg)        # records hard crashes that Python can't catch
+
+def logged(fn):
+    """Write any exception from a tool to server_debug.log, then re-raise it."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        _dbg.write(f"called {fn.__name__} {args} {kwargs}\n")
+        try:
+            return fn(*args, **kwargs)
+        except BaseException:
+            _dbg.write(traceback.format_exc())
+            raise
+    return wrapper
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TOKEN_PATH = os.path.join(BASE_DIR, "token.json")
@@ -15,6 +33,7 @@ CREDS_PATH = os.path.join(BASE_DIR, "credentials.json")
 SNAPSHOT_PATH = os.path.join(BASE_DIR, "../data/snapshots/calendar_snapshot.json")
 SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
 TZ = ZoneInfo("America/New_York")
+LOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp_server_stderr.log")
 
 mcp = MCPServer("Calendar", version="0.1.0")
 
@@ -32,8 +51,11 @@ def get_service():
     return build("calendar", "v3", credentials=creds)
 
 @mcp.tool()
+@logged
 #List calendar events in date range
 def list_events(start_date: str, end_date: str) -> dict:
+    """List calendar events from start_date to end_date inclusive (YYYY-MM-DD, New York time).
+    The range can be at most 14 days. Returns each event's id, title, start and end."""
     #Format start and end dates, make sure timezone is ny time
     try: 
         start= datetime.strptime(start_date, "%Y-%m-%d").replace(tzinfo=TZ)
@@ -51,7 +73,7 @@ def list_events(start_date: str, end_date: str) -> dict:
             calendarId="primary",
             timeMin=start.isoformat(),
             timeMax=(end + timedelta(days=1)).isoformat(),
-            signleEvents=True,
+            singleEvents=True,
             orderBy="startTime"
         ).execute()
         events = [
@@ -78,6 +100,7 @@ def list_events(start_date: str, end_date: str) -> dict:
             return {"ok": False, "error": "Calendar unavailable and no snapshot found."}
 
 @mcp.tool()
+@logged
 def create_event(
     summary: str,
     start: str,
@@ -146,4 +169,5 @@ def create_event(
 if __name__ == "__main__":
     if "--auth" in sys.argv:
         authenticate()
-    else: mcp.run(transport="stdio")
+    else: 
+        mcp.run(transport="stdio")
