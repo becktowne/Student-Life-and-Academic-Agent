@@ -4,10 +4,78 @@ from typing import Any
 import pandas as pd
 import os
 import re
+from mcp_integration.mcp_bridge import MCPBridge
 
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # tools -> project root
+SERVER_PATH = os.path.join(ROOT_DIR, "mcp_integration", "calendar_server.py")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 COURSES_PATH = os.path.join(BASE_DIR, "../data/processed/courses.csv")
 ASSIGNMENTS_PATH =os.path.join(BASE_DIR, "../data/processed/assignments")
+
+calendar = MCPBridge(SERVER_PATH)
+calendar.start()
+
+
+LOCAL_TOOL_SCHEMAS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_assignments",
+            "description": (
+                "List assignments due between start_date and end_date, inclusive. "
+                "Returns each assignment's id, due date, course id, name, "
+                "estimated hours, and weight as a percent of the course grade. "
+                "The date range may be at most 60 days."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "start_date": {
+                        "type": "string",
+                        "description": "First day to include, in YYYY-MM-DD format.",
+                        "pattern": r"^\d{4}-\d{2}-\d{2}$",
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "description": "Last day to include, in YYYY-MM-DD format.",
+                        "pattern": r"^\d{4}-\d{2}-\d{2}$",
+                    },
+                },
+                "required": ["start_date", "end_date"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_course",
+            "description": (
+                "Look up one course section by course id and section number. "
+                "Returns the course name, meeting times, professor, location, and school."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "course_id": {
+                        "type": "string",
+                        "description": "Course id such as CMSC201.",
+                    },
+                    "section": {
+                        "type": "string",
+                        "description": "Two-digit section number such as 01.",
+                    },
+                },
+                "required": ["course_id", "section"],
+                "additionalProperties": False,
+            },
+        },
+    },
+]
+
+TOOL_SCHEMAS = LOCAL_TOOL_SCHEMAS + calendar.tool_schemas()
+MCP_TOOL_NAMES = {t.name for t in calendar.tools}
+TOOL_SCHEMAS = LOCAL_TOOL_SCHEMAS + calendar.tool_schemas()
 
 #Parses "YYYY-MM-DD" string into a date
 #Returns (date, error)
@@ -123,10 +191,22 @@ def get_course(course_id: str, section:str, path=COURSES_PATH):
     return {"ok": True, "course": match.iloc[0].to_dict()}
 
 def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
-    # TODO (students): Replace sample data with a real, authorized source.
-    # TODO (students): Add at least one additional meaningful tool and update its schema.
+    if name in MCP_TOOL_NAMES:
+            return calendar.call_tool(name, args)
     if name == "get_assignments":
         return {"source":"assignments.csv", "assignments": get_assignments()}
     if name == "get_course":
         return {"source":"courses.csv", "events":get_course}
     raise ValueError(f"Unknown tool: {name}")
+
+def confirm_with_user(name: str, arguments: dict) -> bool:
+    if name == "create_event":
+        print("\nThe agent wants to add this to your calendar:")
+        print(f"  Title:    {arguments.get('summary')}")
+        print(f"  Start:    {arguments.get('start')}")
+        print(f"  End:      {arguments.get('end')}")
+        if arguments.get("location"):
+            print(f"  Location: {arguments.get('location')}")
+    else:
+        print(f"\nThe agent wants to run {name} with {arguments}")
+    return input("Add it? [y/N] ").strip().lower() == "y"
