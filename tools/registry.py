@@ -4,6 +4,7 @@ from typing import Any
 import pandas as pd
 import os
 import re
+from llm_client import get_model
 from mcp_integration.mcp_bridge import MCPBridge
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # tools -> project root
@@ -70,6 +71,17 @@ LOCAL_TOOL_SCHEMAS = [
                 "additionalProperties": False,
             },
         },
+    },
+    {"type": "function", "function": {
+    "name": "plan_study_schedule",
+    "description": ("Delegate to the planning subagent to build a study schedule for a date "
+                    "range. Use when the student asks for a study plan or what to prioritize. "
+                    "Returns a day-by-day plan, priorities, and warnings. Does not write to the calendar."),
+    "parameters": {"type": "object", "properties": {
+        "start_date": {"type": "string", "description": "YYYY-MM-DD"},
+        "end_date": {"type": "string", "description": "YYYY-MM-DD, at most 14 days after start"},
+        "goal": {"type": "string", "description": "What the student wants, e.g. 'prepare for Friday exam'"}},
+      "required": ["start_date", "end_date", "goal"], "additionalProperties": False}}
     },
 ]
 
@@ -190,6 +202,7 @@ def get_course(course_id: str, section:str, path=COURSES_PATH):
     #Return ok: True, and send all course info as a dict the llm can easily parse
     return {"ok": True, "course": match.iloc[0].to_dict()}
 
+#TODO: add profile context to these
 def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name in MCP_TOOL_NAMES:
             return calendar.call_tool(name, args)
@@ -197,6 +210,9 @@ def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return {"source":"assignments.csv", "assignments": get_assignments()}
     if name == "get_course":
         return {"source":"courses.csv", "events":get_course}
+    if name == "plan_study_schedule":
+        from subagents.study_planning_agent import study_planning_subagent
+        return study_planning_subagent(args["goal"], args["start_date", args["end_date"], get_model()])
     raise ValueError(f"Unknown tool: {name}")
 
 def confirm_with_user(name: str, arguments: dict) -> bool:
