@@ -37,7 +37,6 @@ def run_agent(prompt: str, profile: dict | None = None, model: Any = None, max_s
 
                 if decision.status == "allowed":
                     result = execute_tool(name, arguments)
-                #TODO: Make confirm_with_user real
                 elif decision.status == "needs_confirmation":
                     approved = confirm_with_user(name, arguments)
                     record["user_approved"] = approved
@@ -47,13 +46,14 @@ def run_agent(prompt: str, profile: dict | None = None, model: Any = None, max_s
                     result = {"error": "Tool blocked by permission policy", "reason": decision.reason}
             except (ValueError, TypeError, KeyError) as e:
                 result = {"error": str(e)}
+            subtrace = result.pop("subtrace", None) if isinstance(result, dict) else None
             record["result"] = result
+            if subtrace is not None:
+                record["subtrace"] = subtrace
             trace.append(record)
-            messages.append({"role": "tool", "tool_call_id": call["id"],
-                     "name": name, "content": json.dumps(result)})
+            messages.append({"role": "tool", "tool_call_id": call["id"], "name": name, "content": json.dumps(result)})
     return {"answer":"Agent stopped at the step limit. Increase the limit only after investigating the trace.","trace":trace,"stopped_reason":"step_limit"}
 
-# TODO (students): Implement real subagent delegation with bounded autonomy.
 # TODO (students): Load a reusable skill for relevant tasks and log skill usage.
 # TODO (students): Experiment with a memory strategy and log retrieval decisions.
 # TODO (students): Add authorization / user approval for any side-effectful tools.
