@@ -1,0 +1,15 @@
+{
+  "name": "John Student",
+  "major": "Computer Science",
+  "year": "Junior",
+  "interests": ["AI", "cybersecurity"],
+  "study_goals": ["Earn an A in CMSC340"],
+  "commitments": ["Robotics Club, Wednesdays 6-7pm"],
+  "preferences": {
+    "study_hours_start": "09:00",
+    "study_hours_end": "22:00",
+    "max_daily_study_hours": 6,
+    "session_minutes": 90
+  },
+  "is_synthetic": true
+}
