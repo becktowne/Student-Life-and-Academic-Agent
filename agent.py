@@ -56,5 +56,4 @@ def run_agent(prompt: str, profile: dict | None = None, model: Any = None, max_s
 
 # TODO (students): Load a reusable skill for relevant tasks and log skill usage.
 # TODO (students): Experiment with a memory strategy and log retrieval decisions.
-# TODO (students): Add authorization / user approval for any side-effectful tools.
 # TODO (students): Add reliability tests and failure handling for your use case.
