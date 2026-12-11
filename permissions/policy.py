@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 ALLOWED_READ_TOOLS = {"get_assignments", "get_events"}
-APPROVAL_REQUIRED = {"create_calendar_event", "send_email"}
+APPROVAL_REQUIRED = {"create_event", "update_profile"}
 DENIED = {"execute_shell", "place_trade"}
 
 @dataclass(frozen=True)
