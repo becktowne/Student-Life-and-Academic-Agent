@@ -33,4 +33,3 @@ if st.button("Run agent"):
         st.error(str(exc))
 
 st.divider()
-st.caption("Student TODO: add a real subagent, skill invocation, MCP, selective memory, permission approval, and evaluation. UI polish is optional.")

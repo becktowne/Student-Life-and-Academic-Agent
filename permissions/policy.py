@@ -17,6 +17,4 @@ def check_tool(name: str) -> Decision:
         return Decision("approval_required", "Explicit human approval required")
     return Decision("denied", "Unrecognized or prohibited operation")
 
-# TODO (students): Define rules for YOUR actual tools, not just the demo tools.
-# TODO (students): Implement a real approval flow before executing any write action.
 # Never execute an approval-required action just because the LLM says it was approved.

@@ -57,6 +57,4 @@ def run_agent(prompt: str, profile: dict | None = None, model: Any = None, max_s
             messages.append({"role": "tool", "tool_call_id": call["id"], "name": name, "content": json.dumps(result)})
     return {"answer":"Agent stopped at the step limit. Increase the limit only after investigating the trace.","trace":trace,"stopped_reason":"step_limit"}
 
-# TODO (students): Load a reusable skill for relevant tasks and log skill usage.
-# TODO (students): Experiment with a memory strategy and log retrieval decisions.
 # TODO (students): Add reliability tests and failure handling for your use case.

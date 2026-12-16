@@ -137,7 +137,7 @@ def get_assignments(start_date, end_date, path=ASSIGNMENTS_PATH):
         return {"ok": False, "error": f"start_date ({start}) must be on or before end_date ({end})"}
 
     #Check if date range is within max date range
-    if (end-start).days < MAX_ASSIGNMENT_RANGE:
+    if (end-start).days > MAX_ASSIGNMENT_RANGE:
         return {"ok": False, "error": f"Date range is too long ({(end-start).days} days). "
                                       f"Please request {MAX_ASSIGNMENT_RANGE} days or fewer"}
 
