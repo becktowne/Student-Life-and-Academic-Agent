@@ -12,7 +12,7 @@ MAX_TEXT = 100
 MAX_ITEMS = 20
 YEARS = {"Freshman", "Sophomore", "Junior", "Senior"}
 SCALAR_FIELDS = {"major", "year"}
-LIST_FIELDS = {"interests", "study_goals", "commitments"}
+LIST_FIELDS = {"interests", "study_goals", "commitments", "enrolled_courses"}
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 def _time(v: str) -> str:
@@ -69,7 +69,7 @@ def apply_update(profile: dict, field: str, action: str, value) -> dict:
             if len(kept) == len(items):
                 raise ValueError(f"'{value}' is not in {field}.")
             items = kept
-        if field == "enrolled_courses" and action == "add":
+        elif field == "enrolled_courses" and action == "add":
             value = value.upper()
             known = set(pd.read_csv(COURSES_PATH, dtype=str)["course_id"].str.upper())
             if value not in known:
