@@ -3,8 +3,8 @@ import json
 import os
 from typing import Any
 from llm_client import get_model
-from tools.registry import TOOL_SCHEMAS, execute_tool, MCP_TOOL_NAMES, confirm_with_user
-from permissions.policy import check_tool
+from tools.registry import TOOL_SCHEMAS, execute_tool, MCP_TOOL_NAMES
+from permissions.policy import confirm_with_user, check_tool
 from memory.store import STRATEGIES, retrieve_with_decisions, retrieval_record
 
 

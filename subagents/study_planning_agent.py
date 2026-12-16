@@ -4,7 +4,7 @@ from datetime import date
 import pandas as pd
 import os
 
-PLANNER_TOOLS = {"get_assignments", "get_course", "list_events"}
+PLANNER_TOOLS = {"get_assignments", "get_enrolled_courses", "list_events", "search_syllibi"}
 PLANNER_SCHEMAS = [s for s in TOOL_SCHEMAS if s["function"]["name"] in PLANNER_TOOLS]
 
 PLANNER_INSTRUCTIONS = """You are a study planning subagent. Build a study plan.

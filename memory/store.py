@@ -3,8 +3,10 @@ import json
 from pathlib import Path
 import copy
 import re
+import pandas as pd
 
 PROFILE_PATH = Path(__file__).resolve().parent.parent / "data" / "profile.json"
+COURSES_PATH = Path(__file__).resolve().parent.parent / "data" / "processed" / "courses.csv"
 
 MAX_TEXT = 100
 MAX_ITEMS = 20
@@ -67,6 +69,11 @@ def apply_update(profile: dict, field: str, action: str, value) -> dict:
             if len(kept) == len(items):
                 raise ValueError(f"'{value}' is not in {field}.")
             items = kept
+        if field == "enrolled_courses" and action == "add":
+            value = value.upper()
+            known = set(pd.read_csv(COURSES_PATH, dtype=str)["course_id"].str.upper())
+            if value not in known:
+                raise ValueError(f"'{value}' is not a known course id.")
         else:
             raise ValueError(f"{field} supports actions 'add' and 'remove'.")
         updated[field] = items
