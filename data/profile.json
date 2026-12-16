@@ -11,5 +11,6 @@
     "max_daily_study_hours": 6,
     "session_minutes": 90
   },
+  "enrolled_courses": ["CMSC305", "CMSC340", "CMSC415", "MATH345", "ENG110"],
   "is_synthetic": true
 }

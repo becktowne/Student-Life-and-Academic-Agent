@@ -6,12 +6,14 @@ import os
 import re
 from llm_client import get_model
 from mcp_integration.mcp_bridge import MCPBridge
+from memory.store import load_profile
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # tools -> project root
 SERVER_PATH = os.path.join(ROOT_DIR, "mcp_integration", "calendar_server.py")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 COURSES_PATH = os.path.join(BASE_DIR, "../data/processed/courses.csv")
 ASSIGNMENTS_PATH =os.path.join(BASE_DIR, "../data/processed/assignments")
+PROFILE_PATH = os.path.join(BASE_DIR, "data/processed/profile.json")
 
 calendar = MCPBridge(SERVER_PATH)
 calendar.start()
@@ -121,7 +123,7 @@ def _parse_date(value, name: str):
 MAX_ASSIGNMENT_RANGE = 14
 
 # Return assignments due from start_date to end_date
-def get_assignments(start_date, end_date, path=ASSIGNMENTS_PATH):
+def get_assignments(start_date, end_date, path=ASSIGNMENTS_PATH, enrolled_courses=None):
     #TODO: Make this function return only assignments the user is enrolled in
     
     #Validate and parse both dates
@@ -141,6 +143,13 @@ def get_assignments(start_date, end_date, path=ASSIGNMENTS_PATH):
         return {"ok": False, "error": f"Date range is too long ({(end-start).days} days). "
                                       f"Please request {MAX_ASSIGNMENT_RANGE} days or fewer"}
 
+    enrolled = None
+    if enrolled_courses is not None:
+        if (not isinstance(enrolled_courses, (list, tuple, set))
+                or not all(isinstance(c, str) for c in enrolled_courses)):
+            return {"ok": False, "error": "enrolled_courses must be a list of course id strings"}
+        enrolled = {c.strip().upper() for c in enrolled_courses if c.strip()}
+
     #Verify that assignments.csv can be found and is readable
     if not os.path.isfile(path):
         return {"ok": False, "error": "Assignment data file not found"}
@@ -148,6 +157,17 @@ def get_assignments(start_date, end_date, path=ASSIGNMENTS_PATH):
         df = pd.read_csv(path, dtype=str)
     except Exception as e:
         return {"ok": False, "error": f"Could not read assignment data: {e}"}
+
+    missing = {"due_date", "course_id"} - set(df.columns)
+    if missing:
+        return {"ok": False, "error": f"Assignment data file is missing columns: {sorted(missing)}"}
+
+    if enrolled is not None:
+        if not enrolled:
+            return {"ok": True, "start_date": start.isoformat(), "end_date": end.isoformat(),
+                    "count": 0, "assignments": [], "filtered_by_enrollment": True,
+                    "note": "No enrolled courses are on file for this student."}
+        df = df[df["course_id"].str.strip().str.upper().isin(enrolled)]
 
     #Format the due dates from assignments.csv as dates instead of strings
     df["due_date"] = pd.to_datetime(df["due_date"], format="%Y-%m-%d", errors="coerce")
@@ -168,7 +188,8 @@ def get_assignments(start_date, end_date, path=ASSIGNMENTS_PATH):
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
         "count": len(result),
-        "assignments": result.to_dict("records")
+        "assignments": result.to_dict("records"),
+        "filtered_by_enrollment": enrolled is not None,
     }
 
 
@@ -218,6 +239,25 @@ def get_course(course_id: str, section:str, path=COURSES_PATH):
     #Return ok: True, and send all course info as a dict the llm can easily parse
     return {"ok": True, "course": match.iloc[0].to_dict()}
 
+def get_enrolled_courses(profile: dict, courses_path=COURSES_PATH) -> dict:
+    """Return {"ok": True, "courses": [...]} or {"ok": False, "error": ...}."""
+    raw = profile.get("enrolled_courses")
+    if raw is None:
+        return {"ok": False, "error": "No enrolled_courses in the student profile."}
+    if not isinstance(raw, list) or not all(isinstance(c, str) for c in raw):
+        return {"ok": False, "error": "enrolled_courses must be a list of course id strings."}
+
+    courses = {c.strip().upper() for c in raw if c.strip()}
+    try:
+        known = set(pd.read_csv(courses_path, dtype=str)["course_id"].str.upper())
+    except Exception as e:
+        return {"ok": False, "error": f"Could not read course data: {e}"}
+
+    unknown = sorted(courses - known)
+    if unknown:
+        return {"ok": False, "error": f"Unknown course ids in profile: {unknown}."}
+    return {"ok": True, "courses": sorted(courses)}
+
 #TODO: add profile context to these
 def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name in MCP_TOOL_NAMES:
@@ -232,6 +272,12 @@ def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "update_profile":
         from memory.store import update_profile_tool
         return update_profile_tool(**args)
+    if name == "get_assignments":
+        enrolled = get_enrolled_courses(load_profile(PROFILE_PATH))
+        if not enrolled["ok"]:
+            return enrolled
+        return get_assignments(args["start_date"], args["end_date"],
+                           enrolled_courses=enrolled["courses"])
     raise ValueError(f"Unknown tool: {name}")
 
 def confirm_with_user(name: str, arguments: dict) -> bool:
