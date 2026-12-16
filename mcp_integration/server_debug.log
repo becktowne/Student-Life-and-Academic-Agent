@@ -1,0 +1,32 @@
+called create_event ('Study', '2026-12-17T17:00', '2026-12-17T15:00') {}
+called create_event ('', '2026-12-17T15:00', '2026-12-17T17:00') {}
+called list_events ('12/14/2026', '2026-12-18') {}
+called list_events ('2026-12-18', '2026-12-14') {}
+called create_event ('Study', '2026-12-17T17:00', '2026-12-17T15:00') {}
+called create_event ('', '2026-12-17T15:00', '2026-12-17T17:00') {}
+called list_events ('12/14/2026', '2026-12-18') {}
+called list_events ('2026-12-18', '2026-12-14') {}
+called create_event ('Study', '2026-12-17T17:00', '2026-12-17T15:00') {}
+called create_event ('', '2026-12-17T15:00', '2026-12-17T17:00') {}
+called list_events ('12/14/2026', '2026-12-18') {}
+called list_events ('2026-12-18', '2026-12-14') {}
+called create_event ('Study', '2026-12-17T17:00', '2026-12-17T15:00') {}
+called create_event ('', '2026-12-17T15:00', '2026-12-17T17:00') {}
+called list_events ('12/14/2026', '2026-12-18') {}
+called list_events ('2026-12-18', '2026-12-14') {}
+called create_event ('Study', '2026-12-17T17:00', '2026-12-17T15:00') {}
+called create_event ('', '2026-12-17T15:00', '2026-12-17T17:00') {}
+called list_events ('12/14/2026', '2026-12-18') {}
+called list_events ('2026-12-18', '2026-12-14') {}
+called create_event ('Study', '2026-12-17T17:00', '2026-12-17T15:00') {}
+called create_event ('', '2026-12-17T15:00', '2026-12-17T17:00') {}
+called list_events ('12/14/2026', '2026-12-18') {}
+called list_events ('2026-12-18', '2026-12-14') {}
+called create_event ('Study', '2026-12-17T17:00', '2026-12-17T15:00') {}
+called create_event ('', '2026-12-17T15:00', '2026-12-17T17:00') {}
+called list_events ('12/14/2026', '2026-12-18') {}
+called list_events ('2026-12-18', '2026-12-14') {}
+called create_event ('Study', '2026-12-17T17:00', '2026-12-17T15:00') {}
+called create_event ('', '2026-12-17T15:00', '2026-12-17T17:00') {}
+called list_events ('12/14/2026', '2026-12-18') {}
+called list_events ('2026-12-18', '2026-12-14') {}

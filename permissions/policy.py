@@ -1,20 +1,20 @@
 """Central authorization gate. Never rely on prompt instructions alone."""
 from dataclasses import dataclass
 
-ALLOWED_READ_TOOLS = {"get_assignments", "list_events", "get_enrolled_courses", "search_syllabi", "lookup_academic_calendar"}
+ALLOWED_READ_TOOLS = {"get_assignments", "list_events", "get_enrolled_courses", "search_syllabi", "lookup_academic_calendar", "get_course", "plan_study_schedule"}
 APPROVAL_REQUIRED = {"create_event", "update_profile"}
 DENIED = {"execute_shell", "place_trade"}
 
 @dataclass(frozen=True)
 class Decision:
-    status: str   # allowed / approval_required / denied
+    status: str   # allowed / nneds_confirmation / denied
     reason: str
 
 def check_tool(name: str) -> Decision:
     if name in ALLOWED_READ_TOOLS:
         return Decision("allowed", "Read-only approved demo tool")
     if name in APPROVAL_REQUIRED:
-        return Decision("approval_required", "Explicit human approval required")
+        return Decision("needs_confirmation", "Explicit human approval required")
     return Decision("denied", "Unrecognized or prohibited operation")
 
 def confirm_with_user(name: str, arguments: dict) -> bool:

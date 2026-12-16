@@ -710,12 +710,22 @@ def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             return calendar.call_tool(name, args)
     
     if name == "get_course":
-        return {"sources": ["courses.csv"], "returns":get_course}
+        return {
+        "sources": ["courses.csv"],
+        "returns": get_course(args["course_id"], args["section"]),
+    }
     
     if name == "plan_study_schedule":
         from subagents.study_planning_agent import study_planning_subagent
-        return {"sources": ["study planning subagent"], "returns": study_planning_subagent(args["goal"], args["start_date", args["end_date"], get_model()])}
-    
+
+        plan_result = study_planning_subagent(
+            args["goal"],
+            args["start_date"],
+            args["end_date"],
+            load_profile(PROFILE_PATH),
+            get_model(),
+        )
+        return {"sources": ["study planning subagent"], **plan_result}
     if name == "update_profile":
         from memory.store import update_profile_tool
         return {"sources": ["profile.json"], "returns": update_profile_tool(**args)}
@@ -724,8 +734,12 @@ def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         enrolled = get_enrolled_courses(load_profile(PROFILE_PATH))
         if not enrolled["ok"]:
             return enrolled
-        return {"sources": ["assignments.csv"], "returns": get_assignments(args["start_date"], args["end_date"],
-                           enrolled_courses=enrolled["courses"])}
+        assignment_result = get_assignments(
+            args["start_date"],
+            args["end_date"],
+            enrolled_courses=enrolled["courses"],
+        )
+        return {"sources": ["assignments.csv"], **assignment_result}
     
     if name == "lookup_academic_calendar":
         return {"sources": ["academic_calendar.csv"], "returns": lookup_academic_calendar(args["start_date"], args["end_date"], args["category"])}

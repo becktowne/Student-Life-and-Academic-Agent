@@ -10,7 +10,6 @@ load_dotenv()
 PROFILE_FILE=Path("data/profile.json")
 st.set_page_config(page_title="GenAI Agent Starter", page_icon="🤖")
 st.title("GenAI Agent Starter")
-st.caption("Demo mode uses scripted tool selection and sample data — it is not an LLM agent.")
 with st.sidebar:
     st.header("User profile / memory")
     profile=load_profile(PROFILE_FILE)
@@ -19,7 +18,7 @@ with st.sidebar:
     if st.button("Save profile"):
         save_profile(PROFILE_FILE,{"major":major,"interests":[x.strip() for x in interests.split(",") if x.strip()]})
         st.success("Saved to local data/profile.json")
-    st.write("Mode:",os.getenv("AGENT_MODE","demo"))
+    st.write("Mode:",os.getenv("AGENT_MODE","openai"))
 
 prompt=st.text_input("Ask the agent", value="Plan my week: check assignments and calendar events")
 if st.button("Run agent"):
