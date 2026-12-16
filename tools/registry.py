@@ -7,6 +7,10 @@ import re
 from llm_client import get_model
 from mcp_integration.mcp_bridge import MCPBridge
 from memory.store import load_profile
+from collections import Counter
+import math
+
+#TODO: Separate these tools into different files, this shit is waaayyyy too long
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # tools -> project root
 SERVER_PATH = os.path.join(ROOT_DIR, "mcp_integration", "calendar_server.py")
@@ -15,6 +19,7 @@ COURSES_PATH = os.path.join(BASE_DIR, "../data/processed/courses.csv")
 ASSIGNMENTS_PATH =os.path.join(BASE_DIR, "../data/processed/assignments")
 PROFILE_PATH = os.path.join(BASE_DIR, "data/processed/profile.json")
 ACADEMIC_CALENDAR_PATH = os.path.join(BASE_DIR, "../data/processed/academic_calendar.csv")
+SYLLABI_DIR = os.path.join(BASE_DIR, "../data/syllabi")
 
 calendar = MCPBridge(SERVER_PATH)
 calendar.start()
@@ -116,7 +121,20 @@ LOCAL_TOOL_SCHEMAS = [
         "category": {"type": "string", "enum": ["term_start", "term_end", "deadline", "holiday", "break",
                      "exam_period", "grades", "graduation", "housing", "schedule_change", "other"],
                      "description": "Optional. Only return events of this category."}},
-      "required": ["start_date", "end_date"], "additionalProperties": False}}}
+      "required": ["start_date", "end_date"], "additionalProperties": False}}},
+    {"type": "function", "function": {
+    "name": "search_syllabi",
+    "description": ("Search the student's course syllabi for course policies and details: grading, "
+                    "late work, attendance, exams, office hours, collaboration and AI rules, and the "
+                    "weekly schedule. Returns passages with citations. Always cite the course and "
+                    "section heading when using a result, and say so if nothing relevant is found. "
+                    "Do not use it for assignment due dates (use get_assignments) or university-wide "
+                    "dates (use lookup_academic_calendar)."),
+    "parameters": {"type": "object", "properties": {
+        "query": {"type": "string", "description": "What to look for, e.g. 'late policy' or 'is there a final exam'."},
+        "course_id": {"type": "string", "description": "Optional course id such as CMSC305 to search only that course."},
+        "top_k": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Number of passages to return (default 3)."}},
+      "required": ["query"], "additionalProperties": False}}}
 ]
 
 TOOL_SCHEMAS = LOCAL_TOOL_SCHEMAS + calendar.tool_schemas()
@@ -371,6 +389,231 @@ def lookup_academic_calendar(start_date: str, end_date: str, category: str | Non
                        "nothing is known outside that period.")
     return out
 
+RAG_MAX_QUERY_CHARS = 300
+RAG_DEFAULT_TOP_K = 3
+RAG_MAX_TOP_K = 5
+RAG_CHUNK_WORDS = 140
+K1, B = 1.5, 0.75          #BM25 parameters
+COURSE_ID_RE = re.compile(r"^[A-Z]{2,5}\d{3}$")
+RAG_STOPWORDS = {"the", "and", "for", "with", "that", "this", "have", "from", "are", "was", "not", "you",
+             "your", "can", "will", "what", "when", "how", "does", "did", "say", "says", "about", "into",
+             "has", "get", "any", "some", "there", "their", "its", "who", "where", "which", "course",
+             "class", "syllabus", "much", "many", "tell", "please", "my", "our", "is", "do", "to", "of",
+             "in", "on", "it", "a", "an", "or", "be", "i", "me"}
+
+_RAG_CACHE = {}
+
+def _stem(w):
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+        return w[:-1]
+    return w
+
+def _tokens(text):
+    return [_stem(w) for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in RAG_STOPWORDS and len(w) > 1]
+
+def _parse_doc(path):
+    with open(path, encoding="utf-8") as f:
+        text = f.read().replace("\r\n", "\n")
+    meta, body = {}, text
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if m:
+        for line in m.group(1).splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                meta[k.strip()] = v.strip().strip('"')
+        body = text[m.end():]
+    return meta, body
+
+def _split_section(body):
+    """Yield passages (strings) from one section body: paragraphs merged up to CHUNK_WORDS,
+    long tables split by rows with the header repeated."""
+    blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", body) if b.strip()]
+    pending, count, out = [], 0, []
+
+    def flush():
+        nonlocal pending, count
+        if pending:
+            out.append("\n\n".join(pending))
+        pending, count = [], 0
+
+    for block in blocks:
+        lines = block.splitlines()
+        if all(l.lstrip().startswith("|") for l in lines) and len(lines) > 3:
+            flush()
+            header, rows, buf, words = lines[:2], lines[2:], [], 0
+            for row in rows:
+                w = len(row.split())
+                if buf and words + w > RAG_CHUNK_WORDS:
+                    out.append("\n".join(header + buf))
+                    buf, words = [], 0
+                buf.append(row)
+                words += w
+            if buf:
+                out.append("\n".join(header + buf))
+            continue
+        w = len(block.split())
+        if pending and count + w > RAG_CHUNK_WORDS:
+            flush()
+        pending.append(block)
+        count += w
+    flush()
+    return out
+
+def build_index(directory):
+    chunks = []
+    for name in sorted(os.listdir(directory)):
+        if not name.lower().endswith(".md"):
+            continue
+        meta, body = _parse_doc(os.path.join(directory, name))
+        if "course_id" not in meta:
+            continue
+        title_m = re.search(r"^# (.+)$", body, re.M)
+        title = title_m.group(1).strip() if title_m else meta["course_id"]
+        parts = re.split(r"^## ", body, flags=re.M)
+        for part in parts[1:]:
+            heading, _, section_body = part.partition("\n")
+            heading = heading.strip()
+            for passage in _split_section(section_body):
+                chunks.append({
+                    "doc_id": meta.get("doc_id", name), "course_id": meta["course_id"],
+                    "section": meta.get("section", ""), "title": title, "heading": heading,
+                    "file": name, "is_synthetic": meta.get("is_synthetic", "").lower() == "true",
+                    "text": passage})
+    for i, c in enumerate(chunks):
+        c["chunk_id"] = f"{c['doc_id']}#{i}"
+        c["tf"] = Counter(_tokens(f"{c['course_id']} {c['title']} {c['heading']} {c['heading']} {c['text']}"))
+        c["len"] = sum(c["tf"].values())
+    df = Counter(t for c in chunks for t in c["tf"])
+    avgdl = sum(c["len"] for c in chunks) / max(len(chunks), 1)
+    return {"chunks": chunks, "df": df, "avgdl": avgdl,
+            "courses": sorted({c["course_id"] for c in chunks})}
+
+def _get_index(directory):
+    files = tuple((n, os.path.getmtime(os.path.join(directory, n)))
+                  for n in sorted(os.listdir(directory)) if n.lower().endswith(".md"))
+    key = (os.path.abspath(directory), files)
+    if key not in _RAG_CACHE:
+        _RAG_CACHE.clear()
+        _RAG_CACHE[key] = build_index(directory)
+    return _RAG_CACHE[key]
+
+def _bm25(index, chunk, q_tokens):
+    n = len(index["chunks"])
+    score = 0.0
+    for t in q_tokens:
+        tf = chunk["tf"].get(t, 0)
+        if not tf:
+            continue
+        df = index["df"][t]
+        idf = math.log(1 + (n - df + 0.5) / (df + 0.5))
+        score += idf * tf * (K1 + 1) / (tf + K1 * (1 - B + B * chunk["len"] / index["avgdl"]))
+    return score
+
+def search_syllabi(query: str, course_id: str | None = None, top_k: int = RAG_DEFAULT_TOP_K,
+                   enrolled_courses=None, directory: str = SYLLABI_DIR) -> dict:
+    """Search course syllabi and return the most relevant passages with citations.
+
+    enrolled_courses: if given, only those courses' syllabi may be searched (set by code, not the model).
+    Always returns a dict the LLM can read:
+      {"ok": True, "count": n, "results": [{"rank", "score", "text", "citation": {...}}], ...}
+      {"ok": False, "error": "<message>"}
+    """
+    #Validate inputs
+    #Check if query is not empty or too long
+    if not isinstance(query, str) or not query.strip():
+        return {"ok": False, "error": "query must be a non-empty string."}
+    query = query.strip()
+    if len(query) > RAG_MAX_QUERY_CHARS:
+        return {"ok": False, "error": f"query is too long (max {RAG_MAX_QUERY_CHARS} characters)."}
+    #Check if topk exceeds max
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= RAG_MAX_TOP_K:
+        return {"ok": False, "error": f"top_k must be a whole number from 1 to {RAG_MAX_TOP_K}."}
+    explicit = None
+    #Check if explicit course id is given
+    if course_id is not None:
+        if not isinstance(course_id, str) or not COURSE_ID_RE.match(course_id.strip().upper()):
+            return {"ok": False, "error": "course_id must look like 'CMSC305'."}
+        explicit = course_id.strip().upper()
+    allowed = None
+    #Check if course id matches id from enrolled courses, only matching courses are allowed
+    if enrolled_courses is not None:
+        if (not isinstance(enrolled_courses, (list, tuple, set))
+                or not all(isinstance(c, str) for c in enrolled_courses)):
+            return {"ok": False, "error": "enrolled_courses must be a list of course id strings."}
+        allowed = {c.strip().upper() for c in enrolled_courses}
+
+    #Check for syllabus file
+    if not os.path.isdir(directory):
+        return {"ok": False, "error": "Syllabus folder not found."}
+    #get index from the syllabus directory using get_index and build_index above
+    try:
+        index = _get_index(directory)
+    #Make sure the syllabi exist and can be found
+    except Exception as e:
+        return {"ok": False, "error": f"Could not read syllabi: {e}"}
+    if not index["chunks"]:
+        return {"ok": False, "error": "No syllabi found in the syllabus folder."}
+
+    #Check which courses have been mentioned
+    mentioned = {m.upper() for m in re.findall(r"\b[A-Za-z]{2,5}\d{3}\b", query)}
+    #If a course id has been explicitly given, use that. Otherwise use mentioned course
+    requested = {explicit} if explicit else mentioned
+    notes = []
+    #Check if the requested course exists in the index, append to notes if nonexistent
+    unknown = requested - set(index["courses"])
+    if unknown:
+        notes.append(f"No syllabus on file for {sorted(unknown)}.")
+    known = requested & set(index["courses"])
+    if allowed is not None:
+        #Make sure requested, known courses are part of the allowed list of courses. If known but not allowed, blocked
+        blocked = known - allowed
+        #If explicit and blocked, return error. If mentioned and blocked, add error message to notes
+        if blocked and explicit:
+            return {"ok": False, "error": f"You are not enrolled in {explicit}, so its syllabus cannot be searched."}
+        if blocked:
+            notes.append(f"Not enrolled in {sorted(blocked)}; their syllabi were not searched.")
+        known &= allowed
+    #If the requested courses are not in the index, return ok but with unknown error note
+    if requested and not known:
+        return {"ok": True, "query": query, "count": 0, "results": [], "note": " ".join(notes)}
+    #scope is all known courses or entire index if no known courses
+    scope = known if known else set(index["courses"])
+    #If the student is enrolled in courses, limit scope to those allowed courses
+    if allowed is not None:
+        scope &= allowed
+    #If there's nothing in scope, there are no allowed courses, return no courses available error
+    if not scope:
+        return {"ok": True, "query": query, "count": 0, "results": [],
+                "note": "No enrolled courses are available to search."}
+
+    #Score and rank
+    q_tokens = [t for t in _tokens(query) if t in index["df"]]
+    scored = []
+    for c in index["chunks"]:
+        if c["course_id"] in scope:
+            s = _bm25(index, c, q_tokens)
+            if s > 0:
+                scored.append((s, c))
+    scored.sort(key=lambda x: -x[0])
+
+    results = [{
+        "rank": i + 1,
+        "score": round(s, 2),
+        "text": c["text"],
+        "citation": {"doc_id": c["doc_id"], "course_id": c["course_id"], "section": c["section"],
+                     "heading": c["heading"], "file": c["file"], "is_synthetic": c["is_synthetic"]},
+    } for i, (s, c) in enumerate(scored[:top_k])]
+
+    out = {"ok": True, "query": query, "count": len(results), "results": results,
+           "searched_courses": sorted(scope)}
+    if notes:
+        out["note"] = " ".join(notes)
+    if not results:
+        out["note"] = (out.get("note", "") + " No relevant syllabus passage found.").strip()
+    return out
+
 #TODO: add profile context to these
 def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     #TODO: fix sources
@@ -394,6 +637,12 @@ def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                            enrolled_courses=enrolled["courses"])
     if name == "lookup_academic_calendar":
         return lookup_academic_calendar(args["start_date"], args["end_date"], args["category"])
+    if name == "search_syllabi":
+        enrolled = get_enrolled_courses(load_profile(PROFILE_PATH))
+        if not enrolled["ok"]:
+            return enrolled
+        return search_syllabi(args["query"], args.get("course_id"),
+                          args.get("top_k", 3), enrolled_courses=enrolled["courses"])
     raise ValueError(f"Unknown tool: {name}")
 
 def confirm_with_user(name: str, arguments: dict) -> bool:
